@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chemistry Formula Game</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- MathJax for rendering chemical formulas -->
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: linear-gradient(135deg, #1e3a8a, #4f46e5);
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      overflow-y: auto; /* ✅ allow scrolling */
+      padding: 2rem 0;
+      position: relative;
+    }
+    .container {
+      max-width: 900px;
+      width: 100%;
+      padding: 1.5rem;
+    }
+    .draggable {
+      cursor: grab;
+      user-select: none;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+      border: 2px solid transparent;
+    }
+    .draggable:active {
+      cursor: grabbing;
+    }
+    .draggable:hover {
+      transform: translateY(-5px) scale(1.05);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+      border-color: #f87171;
+    }
+    .dropzone {
+      transition: background-color 0.3s ease;
+      min-height: 8rem;
+      border: 3px dashed #93c5fd;
+      background-color: #e0f2fe;
+    }
+    .dropzone.drag-over {
+      background-color: #bfdbfe;
+      border-color: #3b82f6;
+    }
+    #front-page {
+      animation: fade-in 1s ease-out forwards;
+    }
+    @keyframes fade-in {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .particle {
+      position: absolute;
+      width: 4px;
+      height: 4px;
+      background-color: rgba(255, 255, 255, 0.4);
+      border-radius: 50%;
+      pointer-events: none;
+      animation: particle-float 15s infinite;
+    }
+    .particle:nth-child(2n) { animation-duration: 18s; animation-delay: -2s; }
+    .particle:nth-child(3n) { animation-duration: 22s; animation-delay: -5s; }
+    @keyframes particle-float {
+      0% { transform: translateY(0) scale(0.5); opacity: 0; }
+      50% { opacity: 1; }
+      100% { transform: translateY(-100vh) scale(1.5); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Floating particles -->
+  <div class="particle" style="top: 10%; left: 15%;"></div>
+  <div class="particle" style="top: 30%; left: 80%;"></div>
+  <div class="particle" style="top: 70%; left: 30%;"></div>
+  <div class="particle" style="top: 50%; left: 5%;"></div>
+  <div class="particle" style="top: 85%; left: 60%;"></div>
+
+  <div class="container bg-white rounded-3xl shadow-2xl overflow-hidden p-6 sm:p-10">
+
+    <!-- Front Page -->
+    <div id="front-page" class="text-center transition-opacity duration-1000">
+      <h1 class="text-4xl sm:text-6xl font-extrabold text-indigo-700 mb-4">🔬 The Alchemist's Challenge</h1>
+      <p class="text-lg sm:text-xl text-gray-700 mb-8">Embark on a fun journey to master chemical formulas!</p>
+      <button id="start-button" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 px-8 rounded-full shadow-lg transition-transform transform hover:scale-105">Start Game</button>
+    </div>
+
+    <!-- Game Area -->
+    <div id="game-page" class="hidden transition-opacity duration-1000">
+      <h1 class="text-3xl sm:text-4xl font-extrabold text-center text-gray-800 mb-2">⚗️ Chemical Formula Challenge</h1>
+      <p class="text-center text-lg text-gray-600 mb-8">Drag and drop the elements to form the correct formula.</p>
+
+      <div id="question-container" class="bg-gradient-to-r from-teal-500 to-cyan-500 text-white p-6 rounded-2xl shadow-lg text-center mb-8">
+        <p id="question-text" class="text-xl sm:text-2xl font-semibold"></p>
+        <div id="latex-output" class="mt-4 text-2xl sm:text-3xl font-mono"></div>
+      </div>
+
+      <!-- Options -->
+      <div id="options-container" class="grid grid-cols-2 md:grid-cols-3 gap-4 mb-8"></div>
+
+      <!-- Drop Zone -->
+      <div id="drop-zone" class="dropzone rounded-2xl flex items-center justify-center p-4 bg-gray-100 mb-6">
+        <p id="drop-text" class="text-gray-400 text-center font-medium">⬇️ Drag elements here</p>
+      </div>
+
+      <!-- Feedback -->
+      <div id="message-container" class="h-10 mb-6">
+        <p id="feedback-message" class="text-center text-lg font-bold"></p>
+      </div>
+
+      <div class="flex justify-center">
+        <button id="next-button" class="hidden bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-6 rounded-full shadow-lg transition-colors duration-300">Next Question</button>
+      </div>
+    </div>
+
+    <!-- End of Game -->
+    <div id="win-message" class="hidden text-center mt-12">
+      <h2 class="text-3xl font-extrabold text-green-600 mb-4">🎉 Congratulations!</h2>
+      <p class="text-xl text-gray-700">You completed all challenges — You're a chemistry star! 🌟</p>
+    </div>
+  </div>
+
+  <script>
+    window.onload = function() {
+      document.getElementById('start-button').addEventListener('click', startGame);
+    };
+
+    const questions = [
+      {
+        prompt: 'Potassium oxide',
+        options: [{ symbol: 'K', valency: 1 }, { symbol: 'O', valency: 2 }],
+        latex: 'K_2O'
+      },
+      {
+        prompt: 'Zinc chloride',
+        options: [{ symbol: 'Zn', valency: 2 }, { symbol: 'Cl', valency: 1 }],
+        latex: 'ZnCl_2'
+      },
+      {
+        prompt: 'Carbon dioxide',
+        options: [{ symbol: 'C', valency: 4 }, { symbol: 'O', valency: 2 }],
+        latex: 'CO_2'
+      },
+      {
+        prompt: 'Magnesium oxide',
+        options: [{ symbol: 'Mg', valency: 2 }, { symbol: 'O', valency: 2 }],
+        latex: 'MgO'
+      },
+      {
+        prompt: 'Magnesium fluoride',
+        options: [{ symbol: 'Mg', valency: 2 }, { symbol: 'F', valency: 1 }],
+        latex: 'MgF_2'
+      },
+      {
+        prompt: 'Aluminium oxide',
+        options: [{ symbol: 'Al', valency: 3 }, { symbol: 'O', valency: 2 }],
+        latex: 'Al_2O_3'
+      }
+    ];
+
+    const allElements = [
+      { symbol: 'K', valency: 1 }, { symbol: 'Na', valency: 1 },
+      { symbol: 'Mg', valency: 2 }, { symbol: 'Ca', valency: 2 },
+      { symbol: 'Al', valency: 3 }, { symbol: 'Fe', valency: 3 },
+      { symbol: 'C', valency: 4 }, { symbol: 'Si', valency: 4 },
+      { symbol: 'Cl', valency: 1 }, { symbol: 'F', valency: 1 },
+      { symbol: 'O', valency: 2 }, { symbol: 'S', valency: 2 },
+      { symbol: 'N', valency: 3 }, { symbol: 'P', valency: 3 }
+    ];
+
+    let currentQuestionIndex = 0;
+    let droppedElements = [];
+
+    const frontPage = document.getElementById('front-page');
+    const gamePage = document.getElementById('game-page');
+    const questionText = document.getElementById('question-text');
+    const optionsContainer = document.getElementById('options-container');
+    const dropZone = document.getElementById('drop-zone');
+    const feedbackMessage = document.getElementById('feedback-message');
+    const nextButton = document.getElementById('next-button');
+    const dropText = document.getElementById('drop-text');
+    const winMessage = document.getElementById('win-message');
+    const latexOutput = document.getElementById('latex-output');
+
+    function startGame() {
+      frontPage.classList.add('hidden');
+      gamePage.classList.remove('hidden');
+      loadQuestion();
+    }
+
+    function loadQuestion() {
+      if (currentQuestionIndex >= questions.length) {
+        gamePage.classList.add('hidden');
+        winMessage.classList.remove('hidden');
+        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+        return;
+      }
+
+      const currentQuestion = questions[currentQuestionIndex];
+      questionText.textContent = `What is the formula of ${currentQuestion.prompt}?`;
+      optionsContainer.innerHTML = '';
+      dropZone.innerHTML = '';
+      dropText.classList.remove('hidden');
+      feedbackMessage.textContent = '';
+      nextButton.classList.add('hidden');
+      droppedElements = [];
+
+      const correctOptions = currentQuestion.options;
+      const wrongOptionsPool = allElements.filter(el => !correctOptions.some(co => co.symbol === el.symbol));
+      const randomWrongOptions = [];
+      while (randomWrongOptions.length < 3 && wrongOptionsPool.length > 0) {
+        const randomIndex = Math.floor(Math.random() * wrongOptionsPool.length);
+        randomWrongOptions.push(wrongOptionsPool.splice(randomIndex, 1)[0]);
+      }
+
+      const allOptions = [...correctOptions, ...randomWrongOptions];
+      const shuffledOptions = allOptions.sort(() => Math.random() - 0.5);
+
+      shuffledOptions.forEach(option => {
+        const optionDiv = document.createElement('div');
+        optionDiv.className = 'draggable bg-blue-100 hover:bg-blue-200 p-4 rounded-xl shadow-md text-center cursor-grab transition-all';
+        optionDiv.draggable = true;
+        optionDiv.dataset.symbol = option.symbol;
+        optionDiv.dataset.valency = option.valency;
+
+        const symbolEl = document.createElement('span');
+        symbolEl.className = 'text-xl sm:text-3xl font-bold text-blue-800';
+        symbolEl.textContent = option.symbol;
+
+        const valencyEl = document.createElement('span');
+        valencyEl.className = 'text-sm sm:text-lg text-blue-600';
+        valencyEl.textContent = ` (${option.valency})`;
+
+        optionDiv.appendChild(symbolEl);
+        optionDiv.appendChild(valencyEl);
+        optionsContainer.appendChild(optionDiv);
+      });
+
+      setupDragAndDrop();
+    }
+
+    function setupDragAndDrop() {
+      const draggables = document.querySelectorAll('.draggable');
+      draggables.forEach(draggable => {
+        draggable.addEventListener('dragstart', (e) => {
+          e.dataTransfer.setData('symbol', e.target.dataset.symbol);
+          e.dataTransfer.setData('valency', e.target.dataset.valency);
+          e.target.classList.add('opacity-50');
+        });
+        draggable.addEventListener('dragend', (e) => {
+          e.target.classList.remove('opacity-50');
+        });
+      });
+
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('drag-over');
+      });
+      dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('drag-over');
+      });
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('drag-over');
+        dropText.classList.add('hidden');
+        const symbol = e.dataTransfer.getData('symbol');
+        if (droppedElements.length >= 2) return;
+        if (!droppedElements.some(el => el.symbol === symbol)) {
+          droppedElements.push({ symbol: symbol });
+          renderDroppedElements();
+          checkAnswer();
+        }
+      });
+    }
+
+    function renderDroppedElements() {
+      dropZone.innerHTML = '';
+      if (droppedElements.length > 0) {
+        const formulaHtml = droppedElements.map(el => {
+          const originalOption = questions[currentQuestionIndex].options.find(o => o.symbol === el.symbol);
+          const valencyText = originalOption ? ` (${originalOption.valency})` : '';
+          return `<span class="text-2xl sm:text-4xl font-bold text-gray-800">${el.symbol}</span><span class="text-sm sm:text-xl text-gray-500 align-super font-bold">${valencyText}</span>`;
+        }).join('');
+        dropZone.innerHTML = formulaHtml;
+      } else {
+        dropText.classList.remove('hidden');
+      }
+    }
+
+    function checkAnswer() {
+      const currentQuestion = questions[currentQuestionIndex];
+      const correctSymbols = currentQuestion.options.map(o => o.symbol).sort();
+      const userSymbols = droppedElements.map(el => el.symbol).sort();
+      if (userSymbols.length === correctSymbols.length &&
+          userSymbols[0] === correctSymbols[0] &&
+          userSymbols[1] === correctSymbols[1]) {
+        showFeedback('correct');
+      } else if (userSymbols.length === correctSymbols.length) {
+        showFeedback('wrong');
+      }
+    }
+
+    function showFeedback(status) {
+      if (status === 'correct') {
+        feedbackMessage.textContent = "✅ Correct! Well done!";
+        feedbackMessage.className = 'text-center text-lg font-bold text-green-600 animate-pulse';
+        nextButton.classList.remove('hidden');
+        renderFinalFormula(questions[currentQuestionIndex].latex);
+      } else {
+        feedbackMessage.textContent = "❌ Not quite right. Try again!";
+        feedbackMessage.className = 'text-center text-lg font-bold text-red-600';
+        dropZone.innerHTML = '';
+        droppedElements = [];
+        dropText.classList.remove('hidden');
+      }
+    }
+
+    function renderFinalFormula(latex) {
+      latexOutput.innerHTML = `\\(${latex}\\)`;
+      MathJax.typesetPromise();
+    }
+
+    nextButton.addEventListener('click', () => {
+      currentQuestionIndex++;
+      loadQuestion();
+      latexOutput.innerHTML = '';
+    });
+  </script>
+</body>
+</html>
